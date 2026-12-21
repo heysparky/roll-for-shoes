@@ -18,3 +18,6 @@ Thumbs.db
 
 # Release artifacts (keep source, not zips)
 *.zip
+
+# Claude Code personal settings (local only)
+.claude/settings.local.json
