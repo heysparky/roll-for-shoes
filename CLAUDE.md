@@ -10,9 +10,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Roll for Shoes is a **Foundry VTT v14 game system** — a pure JavaScript/Handlebars/CSS project with no build step, no package.json, and no external dependencies. Files are loaded directly by Foundry. There are no compile, test, or lint commands.
+Roll for Shoes is a **Foundry VTT v14 game system** — a pure JavaScript/Handlebars/CSS project with no build step, no package.json, and no external dependencies. Files are loaded directly by Foundry. There is nothing to compile. `bash scripts/check.sh` runs the mechanical checks (syntax, imports, file paths, language keys); run it before pushing. CI runs the same script on every push and pull request.
 
 To develop, copy/symlink the repo into your Foundry `Data/systems/roll-for-shoes/` folder and reload Foundry in the browser.
+
+## Pull requests and deploys
+
+Commit to a branch, push it by name and open a pull request, so the user can test each change before it reaches `main`. The user does all merges, tags and releases.
+
+Deploys to the user's live Foundry server are automatic (`.github/workflows/deploy.yml`), so never ask the user to deploy or press **Run workflow** to test a PR:
+
+- Opening or updating a PR puts its branch on the server once the checks pass. A PR with merge conflicts doesn't deploy until they're fixed.
+- Merging deploys `main`. Closing without merging puts `main` back, unless the server is showing another open PR.
+- The server shows one version at a time and the latest deploy wins, so say so if another PR is open.
+
+After pushing, tell the user what to try in Foundry once the deploy finishes. They need to refresh Foundry, or restart the server if `system.json` changed.
 
 ## Architecture
 
