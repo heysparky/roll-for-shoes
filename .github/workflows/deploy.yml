@@ -164,7 +164,10 @@ jobs:
             || explain "The server refused the push. Nothing was deployed."
 
           # A failing post-receive hook does not fail the push, so look for signs of one.
-          if grep -qiE '^remote:.*(fatal:|error:|permission denied|not found|no such file)' "$dir/log"; then
-            stop "The server received $BRANCH (${SHA:0:7}) but reported a problem installing it. Check the system in Foundry."
+          # Name only the kind of problem, since the full message would be public.
+          signs='fatal:|error:|permission denied|not found|no such file'
+          if grep -iE "^remote:.*($signs)" "$dir/log" > "$dir/signs"; then
+            kinds=$(grep -oiE "$signs" "$dir/signs" | tr '[:upper:]' '[:lower:]' | sort | uniq -c | sed -E 's/^ *([0-9]+) (.*)$/\2 x\1/; s/://' | paste -sd, -)
+            stop "The server received $BRANCH (${SHA:0:7}) but reported a problem installing it ($kinds). Check the system in Foundry."
           fi
           finish "Sent $BRANCH (${SHA:0:7}) to the server."
