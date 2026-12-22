@@ -1,0 +1,170 @@
+name: Deploy to Foundry server
+
+# Opening or updating a PR puts its branch on the server once Checks passes.
+# Closing a PR without merging puts main back. Merging deploys main. The latest
+# of these wins. PRs from forks never deploy. "Run workflow" sends any branch.
+#
+# PR events arrive through workflow_run, which always uses this file from main.
+# That is what lets them use the environment without giving PR code the secrets.
+#
+# Needs an environment called foundry-server, limited to the main branch, with
+# three secrets:
+#   VPS_REMOTE       ssh://user@host:port/path/to/repo.git
+#   VPS_SSH_KEY      private half of a key used only for this
+#   VPS_KNOWN_HOSTS  the server's known_hosts lines
+#
+# Logs of a public repo are public, so nothing the server says is printed here.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to put on the server
+        required: true
+        default: main
+  workflow_run:
+    workflows: [Checks, PR closed]
+    types: [completed]
+    branches-ignore: [main]
+
+run-name: >-
+  ${{ github.event_name != 'workflow_run' && format('Deploy {0}', inputs.branch || 'main')
+  || format('{0}: {1}', github.event.workflow_run.name, github.event.workflow_run.head_branch) }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # Runs the branch's own code, so it gets no secrets. PRs were already checked.
+  check:
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/${{ inputs.branch || 'main' }}
+          persist-credentials: false
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bash scripts/check.sh
+
+  deploy:
+    needs: check
+    if: >-
+      !cancelled() && (needs.check.result == 'success' || (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository
+      ))
+    # Here rather than at the top, so skipped runs never push a real one out of the queue.
+    concurrency:
+      group: foundry-server
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: foundry-server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Push to the server
+        env:
+          BRANCH: ${{ inputs.branch || 'main' }}
+          SHA: ${{ needs.check.outputs.sha }}
+          PR_EVENT: ${{ github.event.workflow_run.name }}
+          PR_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PR_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          VPS_REMOTE: ${{ secrets.VPS_REMOTE }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          stop() { echo "::error::$*"; exit 1; }
+          finish() { echo "$*" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+
+          for name in VPS_REMOTE VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || stop "The secret $name is missing from the foundry-server environment."
+          done
+          [[ "$VPS_REMOTE" =~ ^ssh://[^@/]+@([^:/]+):[0-9]+/.+$ ]] \
+            || stop "VPS_REMOTE must look like ssh://user@host:port/path/to/repo.git"
+          echo "::add-mask::${BASH_REMATCH[1]}"
+
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          umask 077
+          printf '%s\n' "${VPS_SSH_KEY//$'\r'/}" > "$dir/key"
+          printf '%s\n' "${VPS_KNOWN_HOSTS//$'\r'/}" > "$dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -F none -i $dir/key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$dir/known_hosts"
+
+          explain() {
+            if grep -qi 'host key verification failed' "$dir/log"; then
+              stop "The server's identity does not match VPS_KNOWN_HOSTS. Nothing was deployed."
+            elif grep -qi 'permission denied (' "$dir/log"; then
+              stop "The server did not accept the deploy key. Nothing was deployed."
+            elif grep -qiE 'timed out|connection refused|could not resolve|no route' "$dir/log"; then
+              stop "Could not reach the server. Nothing was deployed."
+            else
+              stop "$1"
+            fi
+          }
+
+          git ls-remote "$VPS_REMOTE" refs/heads/main > "$dir/refs" 2> "$dir/log" \
+            || explain "Could not read the server's copy. Nothing was deployed."
+          old=$(cut -f1 "$dir/refs")
+
+          # Branches replace main on the server, which needs a forced push.
+          # Refuse if that would erase a commit GitHub has never seen.
+          if [ -n "$old" ] && ! git cat-file -e "$old^{commit}" 2>/dev/null \
+            && ! git fetch --quiet origin "$old" 2>/dev/null; then
+            stop "The server has a commit that is not on GitHub, and deploying would erase it. Nothing was deployed."
+          fi
+
+          # Look at the PRs as they are now, since this run may have waited its turn.
+          if [ -n "$PR_EVENT" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+              --jq '.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY) | .head.sha' > "$dir/open" \
+              || stop "Could not read the list of open PRs. Nothing was deployed."
+          fi
+          if [ "$PR_EVENT" = "PR closed" ]; then
+            # Leave the server alone if it is showing a different PR that is still open.
+            if [ -n "$old" ] && ! git merge-base --is-ancestor "$old" origin/main; then
+              while read -r head; do
+                if [ "$head" != "$PR_SHA" ] && git merge-base --is-ancestor "$old" "$head"; then
+                  finish "$PR_BRANCH was closed, but the server is showing another open PR. Left it alone."
+                fi
+              done < "$dir/open"
+            fi
+            BRANCH=main
+            SHA=$(git rev-parse origin/main)
+          elif [ -n "$PR_EVENT" ]; then
+            grep -qx "$PR_SHA" "$dir/open" \
+              || finish "$PR_BRANCH has been updated, merged or closed since this check. Nothing to do."
+            BRANCH=$PR_BRANCH
+            SHA=$PR_SHA
+          fi
+
+          if [ "$old" = "$SHA" ]; then
+            finish "The server already has $BRANCH (${SHA:0:7}). Nothing to do."
+          fi
+
+          git push --force-with-lease="refs/heads/main:$old" "$VPS_REMOTE" "$SHA:refs/heads/main" > "$dir/log" 2>&1 \
+            || explain "The server refused the push. Nothing was deployed."
+
+          # A failing post-receive hook does not fail the push, so look for signs of one.
+          if grep -qiE '^remote:.*(fatal:|error:|permission denied|not found|no such file)' "$dir/log"; then
+            stop "The server received $BRANCH (${SHA:0:7}) but reported a problem installing it. Check the system in Foundry."
+          fi
+          finish "Sent $BRANCH (${SHA:0:7}) to the server."
