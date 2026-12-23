@@ -59,6 +59,7 @@
   --rfs-color-success:        #4a9a6a;   /* steam valve green */
   --rfs-color-success-bg:     #0f1f18;
   --rfs-color-failure:        #c04040;   /* furnace red */
+  --rfs-failure-edge:         #b03a3a;   /* ends of the "Failed." headline; darker fades into the soot */
   --rfs-color-failure-bg:     #1f0f0f;
   --rfs-color-six:            #e07a20;   /* molten copper die */
   --rfs-color-six-bg:         #1e1008;
@@ -142,4 +143,10 @@
   box-shadow:
     var(--rfs-shadow-panel),
     0 0 0 1px rgba(200,106,26,0.05);
+}
+
+/* Roll result dialog: sit on this theme's own background, so the headline is
+   readable whether Foundry itself is in light or dark mode. */
+[data-rfs-theme="dark-factory"] .rfs-verdict .window-content {
+  background: var(--rfs-color-bg);
 }

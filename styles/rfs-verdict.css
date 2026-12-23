@@ -12,6 +12,33 @@
    overrides in Foundry's global stylesheet.
    ============================================================================= */
 
+/* ── Palette ─────────────────────────────────────────────────────────────────
+   Vellum defines its own --rfs-gold family. Every other theme only sets the
+   shared --rfs-color-* / --rfs-font-* names from rfs-base.css, so each color
+   falls back to one of those. Use only --rfs-verdict-* below: a name that a
+   theme doesn't define makes the headline transparent. These sit on the dialog,
+   not :root, because the theme is set on <body>. */
+.rfs-verdict {
+  --rfs-verdict-gold:          var(--rfs-gold,          var(--rfs-color-accent));
+  --rfs-verdict-gold-hi:       var(--rfs-gold-hi,       var(--rfs-color-accent-hover));
+  --rfs-verdict-sheen:         var(--rfs-gold-sheen,    #fff3da);
+  --rfs-verdict-success:       var(--rfs-success,       var(--rfs-color-success));
+  --rfs-verdict-failure:       var(--rfs-failure,       var(--rfs-color-failure));
+  --rfs-verdict-failure-edge:  var(--rfs-failure-edge,  color-mix(in srgb, var(--rfs-verdict-failure) 30%, #000));
+  --rfs-verdict-text:          var(--rfs-text,          var(--rfs-color-text));
+  --rfs-verdict-text-soft:     var(--rfs-text-soft,     var(--rfs-color-text));
+  --rfs-verdict-text-mute:     var(--rfs-text-mute,     var(--rfs-color-text-muted));
+  --rfs-verdict-bg:            var(--rfs-bg,            var(--rfs-color-bg));
+  --rfs-verdict-bg-alt:        var(--rfs-bg-alt,        var(--rfs-color-bg-panel));
+  --rfs-verdict-bg-deep:       var(--rfs-bg-deep,       var(--rfs-color-bg));
+  --rfs-verdict-bg-input:      var(--rfs-bg-input,      var(--rfs-color-bg-input));
+  --rfs-verdict-border:        var(--rfs-border,        var(--rfs-color-border));
+  --rfs-verdict-border-strong: var(--rfs-border-strong, var(--rfs-color-border));
+  --rfs-verdict-serif:         var(--rfs-serif,         var(--rfs-font-body));
+  --rfs-verdict-display:       var(--rfs-display,       var(--rfs-font-display));
+  --rfs-verdict-mono:          var(--rfs-mono,          var(--rfs-font-mono));
+}
+
 /* ── Body ────────────────────────────────────────────────────────────────── */
 .rfs-verdict .rfs-verdict__body {
   display: flex;
@@ -19,8 +46,8 @@
   align-items: center;
   padding: 18px;
   text-align: center;
-  color: var(--rfs-text);
-  font-family: var(--rfs-serif);
+  color: var(--rfs-verdict-text);
+  font-family: var(--rfs-verdict-serif);
 }
 
 /* ── Evidence row: rolled dice above the verdict word ────────────────────── */
@@ -41,10 +68,10 @@
   padding: 5px;
   border-radius: 5px;
   background: linear-gradient(155deg,
-    color-mix(in srgb, var(--rfs-bg-alt) 80%, var(--rfs-gold) 6%),
-    var(--rfs-bg-deep));
-  border: 1px solid var(--rfs-border-strong);
-  box-shadow: inset 0 1px 0 rgba(226,179,120,0.08), 0 2px 5px rgba(0,0,0,0.45);
+    color-mix(in srgb, var(--rfs-verdict-bg-alt) 80%, var(--rfs-verdict-gold) 6%),
+    var(--rfs-verdict-bg-deep));
+  border: 1px solid var(--rfs-verdict-border-strong);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rfs-verdict-gold-hi) 8%, transparent), 0 2px 5px rgba(0,0,0,0.45);
 }
 
 .rfs-verdict .rfs-pip-die .pip {
@@ -52,14 +79,14 @@
   display: block !important;          /* guard against Foundry span/inline resets */
   width: 4px; height: 4px;
   border-radius: 50%;
-  background: var(--rfs-gold-hi);
-  box-shadow: 0 0 4px rgba(226,179,120,0.5);
+  background: var(--rfs-verdict-gold-hi);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--rfs-verdict-gold-hi) 50%, transparent);
   visibility: hidden;
 }
 
 .rfs-verdict .rfs-pip-die.is-six {
-  border-color: var(--rfs-gold-hi);
-  box-shadow: 0 0 12px rgba(226,179,120,0.4), inset 0 1px 0 rgba(226,179,120,0.15);
+  border-color: var(--rfs-verdict-gold-hi);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--rfs-verdict-gold-hi) 40%, transparent), inset 0 1px 0 color-mix(in srgb, var(--rfs-verdict-gold-hi) 15%, transparent);
 }
 
 /* Pip layouts — nine grid cells, lit per face value */
@@ -88,56 +115,56 @@
 
 /* ── Verdict word — big metallic display type ────────────────────────────── */
 .rfs-verdict .rfs-verdict__word {
-  font-family: var(--rfs-display);
+  font-family: var(--rfs-verdict-display);
   font-style: italic; font-weight: 700;
   font-size: 46px; line-height: 0.95; letter-spacing: 0;
   margin: 6px 0 12px;
 }
 .rfs-verdict .rfs-verdict__word--fail {
   background: linear-gradient(100deg,
-    color-mix(in srgb, var(--rfs-failure) 30%, #000) 0%,
-    var(--rfs-failure) 45%,
-    color-mix(in srgb, var(--rfs-failure) 55%, #fff) 50%,
-    var(--rfs-failure) 55%,
-    color-mix(in srgb, var(--rfs-failure) 30%, #000) 100%);
+    var(--rfs-verdict-failure-edge) 0%,
+    var(--rfs-verdict-failure) 45%,
+    color-mix(in srgb, var(--rfs-verdict-failure) 55%, #fff) 50%,
+    var(--rfs-verdict-failure) 55%,
+    var(--rfs-verdict-failure-edge) 100%);
   -webkit-background-clip: text; background-clip: text;
   color: transparent !important;     /* !important: Foundry h2 colour rules */
   filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
 }
 .rfs-verdict .rfs-verdict__word--win {
   background: linear-gradient(100deg,
-    color-mix(in srgb, var(--rfs-success) 70%, #000) 0%,
-    var(--rfs-success) 46%,
-    color-mix(in srgb, var(--rfs-success) 55%, #fff) 50%,
-    var(--rfs-success) 54%,
-    color-mix(in srgb, var(--rfs-success) 70%, #000) 100%);
+    color-mix(in srgb, var(--rfs-verdict-success) 70%, #000) 0%,
+    var(--rfs-verdict-success) 46%,
+    color-mix(in srgb, var(--rfs-verdict-success) 55%, #fff) 50%,
+    var(--rfs-verdict-success) 54%,
+    color-mix(in srgb, var(--rfs-verdict-success) 70%, #000) 100%);
   -webkit-background-clip: text; background-clip: text;
   color: transparent !important;
   filter: drop-shadow(0 2px 8px rgba(0,0,0,0.4));
 }
 .rfs-verdict .rfs-verdict__word--six {
   background: linear-gradient(100deg,
-    var(--rfs-gold) 0%, var(--rfs-gold-hi) 44%, #fff3da 50%,
-    var(--rfs-gold-hi) 56%, var(--rfs-gold) 100%);
+    var(--rfs-verdict-gold) 0%, var(--rfs-verdict-gold-hi) 44%, var(--rfs-verdict-sheen) 50%,
+    var(--rfs-verdict-gold-hi) 56%, var(--rfs-verdict-gold) 100%);
   -webkit-background-clip: text; background-clip: text;
   color: transparent !important;
-  filter: drop-shadow(0 0 16px rgba(226,179,120,0.45));
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--rfs-verdict-gold-hi) 45%, transparent));
 }
 
 /* ── Reward badge ────────────────────────────────────────────────────────── */
 .rfs-verdict .rfs-verdict__badge {
   display: inline-flex; align-items: center; gap: 6px;
-  font-family: var(--rfs-mono);
+  font-family: var(--rfs-verdict-mono);
   font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--rfs-gold-hi);
-  border: 1px solid rgba(200,153,90,0.4); border-radius: var(--rfs-radius-sm);
+  color: var(--rfs-verdict-gold-hi);
+  border: 1px solid color-mix(in srgb, var(--rfs-verdict-gold) 40%, transparent); border-radius: var(--rfs-radius-sm);
   padding: 4px 10px;
-  background: rgba(200,153,90,0.08);
+  background: color-mix(in srgb, var(--rfs-verdict-gold) 8%, transparent);
 }
 .rfs-verdict .rfs-verdict__badge--win {
-  color: var(--rfs-success);
-  border-color: rgba(154,186,106,0.4);
-  background: rgba(154,186,106,0.08);
+  color: var(--rfs-verdict-success);
+  border-color: color-mix(in srgb, var(--rfs-verdict-success) 40%, transparent);
+  background: color-mix(in srgb, var(--rfs-verdict-success) 8%, transparent);
 }
 
 /* ── Action stack ────────────────────────────────────────────────────────── */
@@ -147,9 +174,9 @@
 }
 .rfs-verdict .rfs-verdict__hint {
   margin: 0;
-  font-family: var(--rfs-mono);
+  font-family: var(--rfs-verdict-mono);
   font-size: 10px; line-height: 1.55; letter-spacing: 0.02em;
-  color: var(--rfs-text-mute);
+  color: var(--rfs-verdict-text-mute);
 }
 
 /* ── Buttons — scoped to beat Foundry's global button element resets ─────── */
@@ -161,7 +188,7 @@
   padding: 9px 16px 11px;   /* extra bottom compensates for Cormorant descenders */
   line-height: 1;
   border-radius: var(--rfs-radius, 2px);
-  font-family: var(--rfs-display);
+  font-family: var(--rfs-verdict-display);
   font-size: 16px;
   font-style: italic;
   font-weight: 600;
@@ -174,42 +201,42 @@
   width: 100%;
 }
 .rfs-verdict .rfs-btn--gold {
-  background: linear-gradient(180deg, var(--rfs-gold-hi), var(--rfs-gold)) !important;
-  border: 1px solid var(--rfs-gold-hi) !important;
-  color: var(--rfs-bg) !important;
-  box-shadow: 0 4px 14px rgba(226,179,120,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
+  background: linear-gradient(180deg, var(--rfs-verdict-gold-hi), var(--rfs-verdict-gold)) !important;
+  border: 1px solid var(--rfs-verdict-gold-hi) !important;
+  color: var(--rfs-verdict-bg) !important;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--rfs-verdict-gold-hi) 30%, transparent), inset 0 1px 0 rgba(255,255,255,0.3);
 }
 .rfs-verdict .rfs-btn--gold:hover:not(:disabled) {
   filter: brightness(1.05);
-  box-shadow: 0 6px 18px rgba(226,179,120,0.4);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--rfs-verdict-gold-hi) 40%, transparent);
 }
 .rfs-verdict .rfs-btn--ghost {
   background: transparent !important;
-  border: 1px solid var(--rfs-border-strong) !important;
-  color: var(--rfs-text-soft, var(--rfs-text)) !important;
+  border: 1px solid var(--rfs-verdict-border-strong) !important;
+  color: var(--rfs-verdict-text-soft) !important;
 }
 .rfs-verdict .rfs-btn--ghost:hover:not(:disabled) {
-  background: rgba(200,153,90,0.08) !important;
-  border-color: var(--rfs-gold) !important;
+  background: color-mix(in srgb, var(--rfs-verdict-gold) 8%, transparent) !important;
+  border-color: var(--rfs-verdict-gold) !important;
 }
 
 /* ── Skill-name input (claim view) ──────────────────────────────────────── */
 .rfs-verdict .rfs-verdict__input {
   width: 100%; box-sizing: border-box;
   padding: 9px 11px;
-  background: var(--rfs-bg-input);
-  border: 1px solid var(--rfs-border); border-radius: var(--rfs-radius-sm);
-  color: var(--rfs-text);
-  font-family: var(--rfs-display); font-style: italic; font-size: 16px;
+  background: var(--rfs-verdict-bg-input);
+  border: 1px solid var(--rfs-verdict-border); border-radius: var(--rfs-radius-sm);
+  color: var(--rfs-verdict-text);
+  font-family: var(--rfs-verdict-display); font-style: italic; font-size: 16px;
 }
-.rfs-verdict .rfs-verdict__input::placeholder { color: var(--rfs-text-mute); }
+.rfs-verdict .rfs-verdict__input::placeholder { color: var(--rfs-verdict-text-mute); }
 .rfs-verdict .rfs-verdict__input:focus {
-  outline: none; border-color: var(--rfs-gold);
-  box-shadow: 0 0 0 2px rgba(200,153,90,0.15);
+  outline: none; border-color: var(--rfs-verdict-gold);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rfs-verdict-gold) 15%, transparent);
 }
 
 /* ── Advance glow: applied when all-sixes are showing ───────────────────── */
 .rfs-verdict.is-advance,
 .rfs-verdict .rfs-verdict__body.is-advance {
-  box-shadow: 0 0 30px rgba(200,153,90,0.18);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--rfs-verdict-gold) 18%, transparent);
 }
