@@ -1,10 +1,14 @@
 name: Checks
 
-# deploy.yml waits for the workflow with this name, so rename them together.
+# The same file in every Foundry repo, for modules and systems alike.
+# deploy.yml waits for the workflow with this name, and branch protection waits
+# for the job called checks, so rename them together.
 
 on:
   push:
   pull_request:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -19,5 +23,29 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - run: bash scripts/check.sh
+
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tag matches version and assets are attached
+        run: |
+          kind=module
+          [ ! -f system.json ] || kind=system
+          tag=$(jq -r '.release.tag_name' "$GITHUB_EVENT_PATH")
+          version=$(jq -r '.version' "$kind.json")
+          fail=0
+          case "$tag" in v*) echo "FAIL: tag $tag must not start with v"; fail=1;; esac
+          [ "$tag" = "$version" ] || { echo "FAIL: tag $tag does not match $kind.json version $version"; fail=1; }
+          for asset in "$kind.json" "$kind.zip"; do
+            jq -e --arg a "$asset" '[.release.assets[].name] | index($a)' "$GITHUB_EVENT_PATH" >/dev/null \
+              || { echo "FAIL: release is missing $asset"; fail=1; }
+          done
+          [ "$fail" -eq 0 ] && echo "Release $tag looks right."
+          exit "$fail"

@@ -10,13 +10,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Roll for Shoes is a **Foundry VTT v14 game system** — a pure JavaScript/Handlebars/CSS project with no build step, no package.json, and no external dependencies. Files are loaded directly by Foundry. There is nothing to compile. `bash scripts/check.sh` runs the mechanical checks (syntax, imports, file paths, language keys); run it before pushing. CI runs the same script on every push and pull request.
+Roll for Shoes is a **Foundry VTT v14 game system** — a pure JavaScript/Handlebars/CSS project with no build step, no package.json, and no external dependencies. Files are loaded directly by Foundry. There is nothing to compile. `bash scripts/check.sh` runs the mechanical checks; run it before pushing. CI runs the same script on every push and pull request; see the script for what it covers. Everything above "This repo's own checks" is shared with SceneForge, so a change there has to go to both repos.
 
 To develop, copy/symlink the repo into your Foundry `Data/systems/roll-for-shoes/` folder and reload Foundry in the browser.
 
 ## Pull requests and deploys
 
-Commit to a branch, push it by name and open a pull request, so the user can test each change before it reaches `main`. The user does all merges, tags and releases.
+Commit to a branch, push it by name and open a pull request, so the user can test each change before it reaches `main`. The user does all merges, tags and releases. A release is tagged with exactly the version (for example `0.1.0`, no `v`) and has `system.json` and `system.zip` attached; CI fails it otherwise. Bump `version` and the version in the `download` URL together.
 
 Deploys to the user's live Foundry server are automatic (`.github/workflows/deploy.yml`), so never ask the user to deploy or press **Run workflow** to test a PR:
 
