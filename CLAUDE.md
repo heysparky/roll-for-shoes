@@ -4,15 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Non-Negotiables
 
-- If a Foundry API pattern isn't in the reference files, search before writing — not after
+- If a Foundry API pattern isn't in `Foundry-v14-API.md`, search before writing, not after
 - If a call can't be verified, flag it explicitly rather than guessing
 - Always write a descriptive commit message
+- Docs stay in three files: `README.md` (for people), this file (how the system works, and its rules) and `Foundry-v14-API.md` (how Foundry works). Update these instead of adding new `.md` files. History belongs in git, not in a milestones list
 
 ## Project Overview
 
-Roll for Shoes is a **Foundry VTT v14 game system** — a pure JavaScript/Handlebars/CSS project with no build step, no package.json, and no external dependencies. Files are loaded directly by Foundry. There is nothing to compile. `bash scripts/check.sh` runs the mechanical checks; run it before pushing. CI runs the same script on every push and pull request; see the script for what it covers. Everything above "This repo's own checks" is shared with SceneForge, so a change there has to go to both repos.
+Roll for Shoes is a **Foundry VTT v14 game system**, not a module: it lives in `Data/systems/`, uses `system.json`, and its template paths start with `systems/roll-for-shoes/`. It is pure JavaScript, Handlebars and CSS with no build step, no package.json and no external dependencies. Foundry loads the files directly.
 
-To develop, copy/symlink the repo into your Foundry `Data/systems/roll-for-shoes/` folder and reload Foundry in the browser.
+`bash scripts/check.sh` runs the mechanical checks; run it before pushing. CI runs the same script on every push and pull request; see the script for what it covers. Everything above "This repo's own checks" is shared with SceneForge, so a change there has to go to both repos.
+
+To develop, copy or symlink the repo into your Foundry `Data/systems/roll-for-shoes/` folder and reload Foundry in the browser.
 
 ## Pull requests and deploys
 
@@ -26,85 +29,124 @@ Deploys to the user's live Foundry server are automatic (`.github/workflows/depl
 
 After pushing, tell the user what to try in Foundry once the deploy finishes. They need to refresh Foundry, or restart the server if `system.json` changed.
 
-## Architecture
+## Game rules (constants in `src/helpers/config.mjs`)
 
-### Entry Point
+- Every character starts with "Do Anything 1", which can't be deleted
+- Roll as many d6 as the skill's level and add status modifiers. Meet or beat the DC; ties go to the roller
+- All sixes: the player names a new child skill, one level higher. Whether the name fits the action is up to the table, not the code
+- Failure earns 1 XP
+- Spending 1 XP per **non-six** die turns every die to a six. That buys a new skill only; it never changes the result of the roll
 
-`roll-for-shoes.mjs` wires together all Foundry hooks:
-- `init`: registers sheets, settings, document classes
-- `ready`: auto-creates PC folder if absent; renders `RfsDcTracker` then `RfsPcDisplay`; registers actor lifecycle hooks; socket listener (`system.roll-for-shoes`) — handles `splashShow` only
-- `preCreateActor`: sets prototype token linking
-- `renderChatMessageHTML`: **all** interactive chat card button wiring
+| `difficultyMode` | Easy | Medium | Hard | Elite | Legendary | Mythic |
+|---|---|---|---|---|---|---|
+| `standard` (default) | 3 | 6 | 9 | 12 | 15 | 18 |
+| `moreXp` | 4 | 8 | 12 | 16 | 20 | 24 |
 
-### Source Layout
+## Source layout
 
 ```
+roll-for-shoes.mjs               Entry point: every hook, sheet registration, socket listener
 src/
 ├── apps/
-│   ├── dc-tracker.mjs            RfsDcTracker — persistent difficulty card for all users;
-│   │                               GM adjusts globalDc via tier chips or +/− buttons;
-│   │                               players see DC value read-only
-│   └── pc-display.mjs            RfsPcDisplay — portrait pegs for all actors in the PC
-│                                   folder; positioned to the right of RfsDcTracker;
-│                                   click → pan+select token; double-click → open sheet
-├── data/actor-data.mjs           TypeDataModel schemas (CharacterData, NpcData)
-├── documents/actor.mjs           RfsActor — skill helpers, addXp, addRollHistory
-├── dialogs/
-│   └── roll-result-dialog.mjs    Fire-and-forget popup for roll results;
-│                                   Claim Skill / Spend XP buttons inline
-├── sheets/token-sheet.mjs        Default sheet — frameless, floats around the token
-├── sheets/character-sheet.mjs    Classic ActorSheetV2 (fallback) with skill list, XP, statuses
-├── sheets/npc-sheet.mjs          NPC sheet (fixed or full mode)
-├── rolls/skill-roll.mjs          Core roll logic — reads globalDc; all roll types;
-│                                   themed advancement dialogs
-└── helpers/
-    ├── config.mjs              RFS constants, DC tiers, themes, NPC modes
-    ├── settings.mjs            Foundry settings registration + buildAdvancementCardContent
-    └── templates.mjs           Template preloading, Handlebars helpers
+│   ├── dc-tracker.mjs           RfsDcTracker: difficulty card for all users; only the GM can change it
+│   └── pc-display.mjs           RfsPcDisplay: portraits of the actors in the PC folder
+├── data/actor-data.mjs          TypeDataModel schemas (CharacterData, NpcData)
+├── documents/actor.mjs          RfsActor: skill, XP, status and item changes; roll history (last 50, in a flag)
+├── helpers/
+│   ├── config.mjs               RFS constants, DC tiers, theme list
+│   ├── settings.mjs             Settings, applyTheme(), buildAdvancementCardContent()
+│   └── templates.mjs            Template preloading, Handlebars helpers
+├── rolls/skill-roll.mjs         RfsSkillRoll: all skill roll logic
+├── sheets/
+│   ├── token-sheet.mjs          RfsTokenSheet: default sheet, frameless, floats over the token
+│   ├── character-sheet.mjs      Classic character sheet, selectable per actor
+│   └── npc-sheet.mjs            Classic NPC sheet, fixed or full mode
+└── ui/
+    ├── roll-splash.mjs          RollSplash: full-screen flourish after a roll
+    └── roll-verdict-dialog.mjs  RfsVerdictDialog: claim a skill or spend XP
+styles/                          rfs-base.css defines the variables; one file per surface; themes/ overrides
+templates/                       Handlebars files, in the same groups as src/
 ```
 
-### Critical Patterns
+## How it works
 
-**DC Tracker**: The persistent card (`RfsDcTracker`) is rendered for all users on `ready`. The GM adjusts the global DC via named tier chips or +/− step buttons. Players see the value read-only. DC is stored in `game.settings.get("roll-for-shoes", "globalDc")` (world-scoped, GM-only writes). `_resolveDifficulty()` reads this value unless `options.difficulty` is passed explicitly.
+### Rolling
 
-**PC Display**: `RfsPcDisplay` is a separate app rendered immediately after the DC tracker. It reads all actors from the folder named in the `pcFolder` world setting (default `"PCs"`, auto-created on first GM load). Portraits are deduped by actorId. Single click pans the canvas to the character's token and selects it; double-click opens the sheet (owner/GM only). Re-renders via `createActor`, `updateActor` (folder changes), and `deleteActor` hooks — all GM-only to avoid duplicate triggers. Deleting a PC actor also cleans up all its tokens across every scene. Positioned dynamically in `_onRender` by measuring `rfs-dc-tracker`'s right edge + 16 px.
+1. Clicking a skill calls `RfsSkillRoll.roll(actor, skill)`. Players roll from their own sheet; the GM doesn't start it.
+2. `_resolveDifficulty()` uses `options.difficulty` if it was passed, otherwise the `globalDc` setting. There is no per-challenge DC.
+3. Dice So Nice shows the dice if it's installed; otherwise Foundry's dice sound plays.
+4. A failure adds 1 XP. Every roll is added to the actor's history.
+5. `RollSplash.show(kind)` runs for the roller, and for others through the socket if `splashAudience` says so.
+6. `RfsVerdictDialog` opens only when there is something to do: all sixes, or a failure with enough XP to spend. A plain success shows the splash only.
 
-**Roll Result Popup**: All rolls show a `RfsRollResultDialog` fire-and-forget popup. No chat card is posted until an advancement or XP-spend action completes. The popup handles Claim Skill and Spend XP inline. Results are always recorded to the actor's roll history flag (max 50).
+Gaining a skill posts a public `.rfs-advancement` chat card with no buttons. Players always name their own skills.
 
-**Advancement announcement card**: Posted to public chat whenever a skill is gained. Built by `buildAdvancementCardContent()` in `settings.mjs`. Static — no interactive elements.
+**XP cost** is `nonSixCount`, not `dice.length`. `roll()` passes it to the dialog as `xpCost`, so the number shown and the number spent stay the same.
 
-**Button Wiring via `renderChatMessageHTML`**: Every interactive chat card button uses a `[data-action]` attribute and is wired in the `renderChatMessageHTML` hook. Active actions: `rfsOpenSheet`, `rfsClaimAdvancement`, `rfsSpendXp`. Roll result popup actions (`claimSkill`, `spendXp`) live in `RfsRollResultDialog.DEFAULT_OPTIONS.actions` — not here.
+`RfsSkillRoll.opposed()` posts a card comparing two actors and gives the loser 1 XP. Nothing in the interface calls it yet; it's reachable as `game.rfs.RfsSkillRoll`.
 
-**Foundry v14 Sheet Pattern**: Sheets use `HandlebarsApplicationMixin(ActorSheetV2)` with `DEFAULT_OPTIONS`, `PARTS`, `_prepareContext()`, and `submitOnChange: true` for auto-save.
+A full-mode NPC's skill roll is separate: `RfsNpcSheet._onRollSkill` posts a plain roll to chat with no DC, XP or verdict.
 
-### Core Rules (see `src/helpers/config.mjs`)
+### Verdict dialog
 
-- Root skill: "Do Anything 1" (immutable)
-- Roll: dice count = skill level; meet-or-beat DC (ties go to roller)
-- All sixes → player names a new child skill at level +1
-- Failure → earn 1 XP; spend XP (1 per non-six die) to force advancement without a full-six roll
-- DC scale: Easy 3 / Medium 6 / Hard 9 / Elite 12 / Legendary 15 / Mythic 18 (standard); Easy 4 / Medium 8 / Hard 12 / Elite 16 / Legendary 20 / Mythic 24 (More XP)
+`renderVerdict(mount, data)` draws the inside of `RfsVerdictDialog` itself. It keeps its state in local variables and replaces `mount.innerHTML` at each step, so Foundry's re-render isn't involved. The guard in `_onRender` stops it running twice. Its buttons use `data-ref` and are wired there, not in a chat hook.
 
-### Theme System
+### Chat buttons
 
-Add a theme by: creating `styles/themes/<name>.css` → adding a CSS custom property overrides file → registering in `config.mjs` → adding lang key in `lang/en.json` → listing in `system.json`.
+Chat card buttons use `data-action` and are wired in the `renderChatMessageHTML` hook. `rfsClaimAdvancement` is on opposed roll cards. `rfsOpenSheet` is still wired, but no current card uses it.
 
-All CSS values use custom properties from `styles/rfs-base.css` — no hardcoded colours or sizes.
+### Difficulty tracker and portraits
 
-## Key Files for Context
+- The tracker is drawn first, because the portraits measure its right edge and sit 16 px beside it.
+- `globalDc` is a world setting, so only a GM can write it.
+- Portraits come from the actor folder named in `pcFolder` (default "PCs", made on the first GM load). One click pans to the token and selects it; a double click opens the sheet for an owner or GM.
+- Deleting an actor in that folder also deletes its tokens in every scene. Only GM clients do this.
 
-- **`RFS-Architecture.md`** — Design decisions, roll flow, advancement dialogs, button wiring rationale
-- **`RFS-File-Structure.md`** — Full directory map, chat card types, key relationships
-- **`RFS-Milestones.md`** — Progress tracking, current dev state, rules reference
-- **`Foundry-v14-API.md`** — Verified Foundry v14 API patterns (header controls, lifecycle hooks, deprecations). Check this before writing any Foundry core API call.
+### Sheets
 
-## Current Development State
+- All sheets use `HandlebarsApplicationMixin(ActorSheetV2)` with `submitOnChange: true`.
+- `RfsTokenSheet` is the default for characters and NPCs, and reuses the classic sheets' action handlers. How it anchors to the token is explained at the top of the file and in `Foundry-v14-API.md`.
+- `sortSkillsForDisplay()` adds `depth` and `originalIndex`. Form fields must use `originalIndex`, so the display order can't scramble the stored array.
+- `mergeSkillFormData()` must run in `_processFormData`. Without it, saving a skill's name wipes its `id`, `level` and `parentId`.
+- `_preClose` on the classic character sheet submits the form, so an edit isn't lost when the sheet closes mid-typing.
+- The classic character sheet's Roll History tab is built but commented out in the template.
 
-Core mechanics, roll UX, and advancement flow are complete and table-tested. Active work:
-1. **Token sheet** — `RfsTokenSheet` (`src/sheets/token-sheet.mjs`, `templates/actor/token-sheet.hbs`, `styles/rfs-token-sheet.css`) is the new default sheet for characters and NPCs: frameless, anchored over the token (pans at current zoom to fit), Foundry-default styling. Classic sheets stay registered as non-default fallbacks. Needs table testing.
-2. Theming later = colour settings + GM image, not generated art
-3. Advancement card `Meta` / `MetaXp` copy still identical (titles already differ)
+### Settings
 
-**Socket pattern** (important): world-scoped settings can only be written by GMs. The only socket message type is `splashShow` (broadcast roll flourish to other clients). `"socket": true` must be in `system.json` and requires a full world reload (not just browser refresh) to take effect.
+| Key | Scope | What it does |
+|---|---|---|
+| `theme` | world | Theme for everyone; default `vellum` |
+| `npcDefaultMode` | world | Meant to set `fixed` or `full` for new NPCs, but nothing reads it yet |
+| `splashAudience` | world | Who sees the splash: `roller`, `roller_gm` or `all` |
+| `difficultyMode` | world | `standard` or `moreXp` DC tiers |
+| `targetNamePicker` | world | How the GM picks a tier: `chips`, `menu`, `rail` or `none` |
+| `syncTokenName` | world | Renaming an actor renames its tokens |
+| `pcFolder` | world | Folder the portraits come from |
+| `globalDc` | world, hidden | The current DC |
+| `sheetTextSize` | client | Sheet text size |
 
-**XP spend cost** (important): spend cost is `nonSixCount` (non-six dice), NOT `dice.length`. `xpCost` is passed explicitly from `RfsSkillRoll.roll()` into `RfsVerdictDialog` so UI display and `spendXp()` use the same value.
+### Socket
+
+The only message is `splashShow`, on `system.roll-for-shoes`. `"socket": true` must stay in `system.json`; changing it needs a server restart, not just a refresh.
+
+## Styles and themes
+
+- `rfs-base.css` defines the variables on `:root`. Shared stylesheets use only variables defined there, because one that only a single theme defines makes text vanish in the others.
+- A theme overrides variables inside `[data-rfs-theme="<id>"]`, which `applyTheme()` sets on `<body>`. A variable built from a theme variable has to be set on the component, not `:root`, or it never picks up the theme.
+- Class names start with `rfs-` and follow BEM. No hardcoded colours or sizes outside the variables.
+- `.rfs-verdict` rules are scoped under that class to beat Foundry's own element styles.
+
+**To add a theme:**
+
+1. Create `styles/themes/<id>.css` with the overrides inside `[data-rfs-theme="<id>"]`.
+2. Add `"<id>": "RFS.Theme.<Name>"` to `RFS.themes` in `src/helpers/config.mjs`.
+3. Add the file to `styles` in `system.json`. Missing this gives a theme that can be picked but does nothing, with no error.
+4. Add the name to `lang/en.json`.
+5. Look at every screen in the new theme.
+
+## Still to do
+
+- `RfsTokenSheet` needs testing at the table
+- Portraits in `RfsPcDisplay` don't always show correctly. One likely cause: the `createActor` hook redraws them only for GMs, so players miss new characters
+- The advancement card's second line reads the same for a natural all-sixes and an XP purchase (`Meta` and `MetaXp`)
+- Later theming means colour settings plus a GM-supplied image, not generated art
