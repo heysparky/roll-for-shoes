@@ -11,75 +11,40 @@ Assets
 
 ## Features
 
-- Dynamic skill trees that grow organically in play
+- Skill trees that grow in play
 - All-sixes advancement detection with child skill prompts
 - XP tracker (earned on failure, spent for advancement re-rolls)
 - Named status modifiers (positive & negative)
-- NPC mode: **Fixed** (static difficulty) or **Full** (complete PC rules)
-- Opposed rolls and difficulty thresholds
-- **Theme system**: swap visual themes with one setting, no code changes
-  - 🏭 Dark Factory (steampunk, default)
-  - ☀️ Clean Light
+- NPC mode: **Fixed** (static difficulty) or **Full** (skills, XP and statuses)
+- Difficulty tracker the GM sets and everyone sees
+- Opposed rolls, from a macro for now
+- **Themes**: change the look for everyone with one setting
+  - Vellum (default): oxblood and gold
+  - Dark Factory: steampunk
+  - Clean Light
 
 ## Installation
 
-**Manual install** — paste this URL into Foundry's system browser:
+In Foundry, go to **Game Systems → Install System** and paste this manifest URL:
+
 ```
-https://raw.githubusercontent.com/YOUR_USERNAME/roll-for-shoes/main/system.json
+https://raw.githubusercontent.com/heysparky/roll-for-shoes/main/system.json
 ```
+
+This starts working once the first GitHub release is published. Until then, clone the repo as below.
+
+Requires Foundry VTT v14.
 
 ## Development
 
-This system lives in `{userData}/Data/systems/roll-for-shoes/`.
-Clone directly into that directory for live-reload development.
+Clone the repo into Foundry's `Data/systems` folder. There is no build step.
 
 ```bash
 cd path/to/foundry/userData/Data/systems
-git clone https://github.com/YOUR_USERNAME/roll-for-shoes.git
+git clone https://github.com/heysparky/roll-for-shoes.git
 ```
 
-### Architecture
-
-```
-roll-for-shoes/
-├── system.json              Foundry v14 manifest
-├── template.json            Type names only (schema is in JS)
-├── roll-for-shoes.mjs       Entry point — init hook
-├── src/
-│   ├── data/actor-data.mjs  TypeDataModel — CharacterData, NpcData
-│   ├── documents/actor.mjs  RfsActor — roll methods, skill mutations
-│   ├── sheets/              ActorSheetV2 character and NPC sheets
-│   ├── rolls/skill-roll.mjs Roll logic (Milestone 5+)
-│   └── helpers/             Config constants, settings, Handlebars helpers
-├── templates/               Handlebars templates and partials
-├── styles/
-│   ├── rfs-base.css         All CSS custom properties — no hardcoded values
-│   └── themes/              One file per theme, overrides variables only
-└── lang/en.json             All UI strings
-```
-
-### Adding a Theme
-
-1. Create `styles/themes/my-theme.css`
-2. Add `[data-rfs-theme="my-theme"] { --rfs-color-bg: ...; }` with your overrides
-3. Add `"my-theme": "RFS.Theme.MyTheme"` to `RFS.themes` in `src/helpers/config.mjs`
-4. Add the CSS path to `system.json` `"styles"` array
-5. Add `"RFS.Theme.MyTheme": "My Theme Name"` to `lang/en.json`
-
-### Build Milestones
-
-| # | Milestone | Status |
-|---|---|---|
-| 1 | Skeleton — loads in Foundry, no errors | ✅ |
-| 2 | Data model verified in console | 🔲 |
-| 3 | Sheet renders with Do Anything + XP | 🔲 |
-| 4 | Sheet writes — inputs persist | 🔲 |
-| 5 | Skill rolls to chat | 🔲 |
-| 6 | All-sixes advancement flow | 🔲 |
-| 7 | XP on failure + spend | 🔲 |
-| 8 | Opposed rolls & difficulty thresholds | 🔲 |
-| 9 | Status add/edit/remove | 🔲 |
-| 10 | Visual skill tree with CSS tree lines + animations | 🔲 |
+How the code works, and how to add a theme, is in [CLAUDE.md](CLAUDE.md). Notes on Foundry itself are in [Foundry-v14-API.md](Foundry-v14-API.md).
 
 ## License
 
