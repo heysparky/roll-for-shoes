@@ -25,6 +25,9 @@
   --rfs-color-roll-btn:       #1a56a0;
   --rfs-color-roll-btn-hover: #2066c0;
 
+  /* Lighter band across the "All sixes." headline; near-white would vanish here */
+  --rfs-gold-sheen:          #4d8fe0;
+
   --rfs-font-body:    "Inter", "Segoe UI", system-ui, sans-serif;
   --rfs-font-display: "Inter", system-ui, sans-serif;
   --rfs-font-mono:    "JetBrains Mono", "Fira Code", monospace;
@@ -36,4 +39,10 @@
   --rfs-shadow-sm:    0 1px 3px rgba(0,0,0,0.10);
   --rfs-shadow-md:    0 2px 6px rgba(0,0,0,0.12);
   --rfs-shadow-panel: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+/* Roll result dialog: sit on this theme's own background, so the headline is
+   readable whether Foundry itself is in light or dark mode. */
+[data-rfs-theme="clean-light"] .rfs-verdict .window-content {
+  background: var(--rfs-color-bg);
 }
